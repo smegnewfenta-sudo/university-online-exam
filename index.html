@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>University Online Exam — Online Exam Portal</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-row">
+        <span class="badge">EXAM</span>
+        <div>
+          <h1 id="header-exam-title">University Online Exam</h1>
+          <p id="header-exam-meta" class="subtitle">Duration: 15 min • Shuffle: ON • Supabase Cloud</p>
+        </div>
+      </div>
+      <div class="role-switch">
+        <button id="btn-student-tab" class="tab-btn active" type="button">Student Exam</button>
+        <button id="btn-admin-tab" class="tab-btn" type="button">Instructor / Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- STUDENT LOGIN -->
+    <section id="student-login-card" class="card">
+      <h2 id="login-card-title">University Online Exam — Student Login</h2>
+      <p id="login-card-desc" class="card-desc">Enter your registered Student ID to start the 15-minute exam.</p>
+
+      <label for="student-id-input" class="field-label">Registered Student ID</label>
+      <input
+        type="text"
+        id="student-id-input"
+        placeholder="e.g. UGR/1001/16"
+        autocomplete="off"
+      />
+      <button id="verify-start-btn" class="primary-btn" type="button">Verify &amp; Start Exam</button>
+      <p id="student-msg" class="msg"></p>
+    </section>
+
+    <!-- STUDENT EXAM SCREEN -->
+    <section id="exam-screen" class="card hidden">
+      <div class="exam-bar">
+        <div>
+          <strong id="exam-student-info"></strong>
+          <div id="exam-student-dept" class="muted small-text"></div>
+        </div>
+        <div id="exam-timer" class="timer-pill">15:00</div>
+      </div>
+
+      <div id="questions-list"></div>
+
+      <button id="submit-exam-btn" class="primary-btn" type="button">Submit Exam</button>
+    </section>
+
+    <!-- STUDENT RESULT SCREEN -->
+    <section id="result-screen" class="card hidden">
+      <h2>Exam Completed</h2>
+      <p id="result-student-info" class="card-desc"></p>
+      <div id="result-score-box" class="score-box"></div>
+      <p id="result-save-msg" class="msg"></p>
+      <button id="back-to-login-btn" class="secondary-btn" type="button">Back to Student Login</button>
+    </section>
+
+    <!-- INSTRUCTOR / ADMIN AUTH GATE -->
+    <section id="admin-auth-card" class="card hidden">
+      <h2>Instructor / Admin Login</h2>
+      <p class="card-desc">Enter the Admin password to manage exam settings, students, questions, and results.</p>
+
+      <label for="admin-password-input" class="field-label">Admin Password</label>
+      <input
+        type="password"
+        id="admin-password-input"
+        placeholder="Enter admin password"
+        autocomplete="off"
+      />
+      <button id="admin-login-btn" class="primary-btn" type="button">Unlock Dashboard</button>
+      <p id="admin-auth-msg" class="msg"></p>
+    </section>
+
+    <!-- INSTRUCTOR / ADMIN DASHBOARD -->
+    <div id="admin-dashboard" class="dashboard-stack hidden">
+      <!-- 1. Instructor Dashboard Header Card -->
+      <section class="card">
+        <h2>Instructor Dashboard</h2>
+        <p class="card-desc">Configure exam settings, register student IDs, add questions, and export results.</p>
+        <button id="admin-logout-btn" class="danger-btn" type="button">Logout</button>
+      </section>
+
+      <!-- 2. Exam Settings Card -->
+      <section class="card">
+        <h2>Exam Settings</h2>
+        <p class="card-desc">Customize exam title, duration in minutes, and question/option shuffling.</p>
+
+        <label for="setting-exam-title" class="field-label">Exam Title</label>
+        <input type="text" id="setting-exam-title" value="University Online Exam" />
+
+        <label for="setting-duration" class="field-label">Duration (Minutes)</label>
+        <input type="number" id="setting-duration" min="1" max="300" value="15" />
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="setting-shuffle-questions" checked />
+          <span>Shuffle Questions for each student</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="setting-shuffle-options" checked />
+          <span>Shuffle A/B/C/D Options for each question</span>
+        </label>
+
+        <button id="save-settings-btn" class="primary-btn" type="button">Save Exam Settings</button>
+        <p id="settings-msg" class="msg"></p>
+      </section>
+
+      <!-- 3. Registered Students Database Card -->
+      <section class="card">
+        <h2 id="students-count-title">Registered Students Database (3)</h2>
+        <p class="card-desc">Only students listed here can take the exam using their ID.</p>
+
+        <button id="clear-students-btn" class="danger-btn mb-16" type="button">Clear Student List</button>
+
+        <label for="reg-student-id" class="field-label">Student ID</label>
+        <input type="text" id="reg-student-id" placeholder="e.g. UGR/1001/16" />
+
+        <label for="reg-student-name" class="field-label">Full Name</label>
+        <input type="text" id="reg-student-name" placeholder="e.g. Abebe Bikila" />
+
+        <label for="reg-student-dept" class="field-label">Department / Section (Optional)</label>
+        <input type="text" id="reg-student-dept" placeholder="e.g. CS - Section 1" />
+
+        <button id="save-student-btn" class="success-btn" type="button">Save Student to Database</button>
+        <p id="student-reg-msg" class="msg"></p>
+
+        <hr class="dashed-divider" />
+
+        <label for="bulk-students-input" class="field-label">Bulk Import Students (One per line: ID, Full Name, Section)</label>
+        <textarea
+          id="bulk-students-input"
+          rows="3"
+          placeholder="UGR/1004/16, Tigist Haile, CS - Sec 1&#10;UGR/1005/16, Yohannes Girma, IT - Sec 2"
+        ></textarea>
+        <button id="bulk-import-btn" class="secondary-btn" type="button">Import Bulk Students</button>
+        <p id="bulk-msg" class="msg"></p>
+
+        <div id="registered-students-list" class="item-card-list"></div>
+      </section>
+
+      <!-- 4. Add New Question Card -->
+      <section class="card">
+        <h2>Add New Question</h2>
+
+        <label for="q-text-input" class="field-label">Question</label>
+        <input type="text" id="q-text-input" placeholder="Enter exam question..." />
+
+        <label for="q-opt-a" class="field-label">Option A</label>
+        <input type="text" id="q-opt-a" placeholder="Option A" />
+
+        <label for="q-opt-b" class="field-label">Option B</label>
+        <input type="text" id="q-opt-b" placeholder="Option B" />
+
+        <label for="q-opt-c" class="field-label">Option C</label>
+        <input type="text" id="q-opt-c" placeholder="Option C" />
+
+        <label for="q-opt-d" class="field-label">Option D</label>
+        <input type="text" id="q-opt-d" placeholder="Option D" />
+
+        <label for="q-correct-select" class="field-label">Correct Answer</label>
+        <select id="q-correct-select">
+          <option value="A">Option A</option>
+          <option value="B">Option B</option>
+          <option value="C">Option C</option>
+          <option value="D">Option D</option>
+        </select>
+
+        <button id="add-question-btn" class="primary-btn" type="button">Add Question</button>
+        <p id="question-msg" class="msg"></p>
+      </section>
+
+      <!-- 5. Question Bank Card -->
+      <section class="card">
+        <h2 id="question-bank-title">Question Bank (5)</h2>
+        <div id="question-bank-list" class="item-card-list"></div>
+      </section>
+
+      <!-- 6. Student Results Card -->
+      <section class="card">
+        <h2 id="results-count-title">Student Results (0)</h2>
+
+        <div class="action-row">
+          <button id="export-csv-btn" class="success-btn" type="button">Export CSV</button>
+          <button id="clear-scores-btn" class="danger-btn" type="button">Clear Scores</button>
+        </div>
+
+        <label for="search-results-input" class="field-label">Search Student by Name or ID (Mobile)</label>
+        <input
+          type="text"
+          id="search-results-input"
+          placeholder="Type name or ID (e.g. UGR/1001/16)..."
+        />
+
+        <div id="results-list" class="item-card-list">
+          <p class="muted">No exam submissions yet.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
