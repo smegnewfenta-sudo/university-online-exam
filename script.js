@@ -235,6 +235,29 @@ async function loadAllData() {
   renderResults();
 }
 
+// Check if a student has already taken the exam
+async function getExistingExamResult(studentId) {
+  const normalizedId = String(studentId || "").trim().toUpperCase();
+  if (!normalizedId) return null;
+
+  if (supabaseClient) {
+    const { data, error } = await supabaseClient
+      .from("results")
+      .select("id, student_id, full_name, score, total_questions")
+      .ilike("student_id", normalizedId)
+      .limit(1);
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return data[0];
+    }
+  }
+
+  return (
+    cachedResults.find((r) => String(r.student_id || "").trim().toUpperCase() === normalizedId) ||
+    null
+  );
+}
+
 // Role Switching
 function switchRole(role) {
   if (role === "student") {
@@ -594,22 +617,39 @@ verifyStartBtn.addEventListener("click", async () => {
     return;
   }
 
-  await loadAllData();
+  verifyStartBtn.disabled = true;
+  setMsg(studentMsg, "Verifying Student ID and exam status...", "");
 
-  const student = cachedStudents.find((s) => s.student_id.toUpperCase() === enteredId);
-  if (!student) {
-    setMsg(studentMsg, "Student ID not found. Contact your Instructor / Admin.", "error");
-    return;
+  try {
+    await loadAllData();
+
+    const student = cachedStudents.find((s) => s.student_id.toUpperCase() === enteredId);
+    if (!student) {
+      setMsg(studentMsg, "Student ID not found. Contact your Instructor / Admin.", "error");
+      return;
+    }
+
+    const alreadyTaken = await getExistingExamResult(student.student_id);
+    if (alreadyTaken) {
+      setMsg(
+        studentMsg,
+        `You have already completed this exam (Score: ${alreadyTaken.score} / ${alreadyTaken.total_questions}). Retaking is not allowed.`,
+        "error"
+      );
+      return;
+    }
+
+    if (!cachedQuestions.length) {
+      setMsg(studentMsg, "No exam questions available yet.", "error");
+      return;
+    }
+
+    currentStudent = student;
+    studentMsg.textContent = "";
+    startExam();
+  } finally {
+    verifyStartBtn.disabled = false;
   }
-
-  if (!cachedQuestions.length) {
-    setMsg(studentMsg, "No exam questions available yet.", "error");
-    return;
-  }
-
-  currentStudent = student;
-  studentMsg.textContent = "";
-  startExam();
 });
 
 function startExam() {
@@ -674,6 +714,8 @@ submitExamBtn.addEventListener("click", () => {
 });
 
 async function finishExam() {
+  if (!currentStudent) return;
+
   let score = 0;
   activeQuestions.forEach((q) => {
     const selected = document.querySelector(`input[name="q_${q.id}"]:checked`);
@@ -682,16 +724,25 @@ async function finishExam() {
     }
   });
 
+  const finishedStudent = currentStudent;
+  currentStudent = null;
+
   examScreen.classList.add("hidden");
   resultScreen.classList.remove("hidden");
 
-  resultStudentInfo.textContent = `${currentStudent.full_name} — ${currentStudent.student_id}`;
+  resultStudentInfo.textContent = `${finishedStudent.full_name} — ${finishedStudent.student_id}`;
   resultScoreBox.textContent = `Score: ${score} / ${activeQuestions.length}`;
+
+  const existing = await getExistingExamResult(finishedStudent.student_id);
+  if (existing) {
+    setMsg(resultSaveMsg, "Exam already recorded. Duplicate submission prevented.", "success");
+    return;
+  }
 
   const resultRecord = {
     id: Date.now(),
-    student_id: currentStudent.student_id,
-    full_name: currentStudent.full_name,
+    student_id: finishedStudent.student_id,
+    full_name: finishedStudent.full_name,
     score,
     total_questions: activeQuestions.length
   };
@@ -708,6 +759,7 @@ async function finishExam() {
     if (error) {
       setMsg(resultSaveMsg, `Cloud save failed: ${error.message}`, "error");
     } else {
+      cachedResults.unshift(resultRecord);
       setMsg(resultSaveMsg, "Result saved to Supabase Cloud.", "success");
     }
   } else {
